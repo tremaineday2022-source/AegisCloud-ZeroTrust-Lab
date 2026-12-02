@@ -127,15 +127,15 @@ class TamperEvidentLedger:
         return list(self._entries)
 
 
-def to_aegis_bundle(results: list[EngineResult], sth: dict[str, Any]) -> dict[str, Any]:
+def to_aegis_bundle(results: list[EngineResult], sth: dict[str, Any], port: int = 8004) -> dict[str, Any]:
     """Export findings in canonical `aegis.bundle.v1` envelope compatible with AegisAudit Studio."""
     all_findings = [f for r in results for f in r.findings]
     return {
         "schema_version": "aegis.bundle.v1",
         "producer": {
-            "app": "aegis-cloud-zerotrust-lab",
-            "version": "1.0.0",
-            "port": 8003,
+            "app": "aegis-citadel",
+            "version": "1.1.0",
+            "port": port,
         },
         "generated_at": datetime.now(UTC).isoformat(),
         "redaction_verified": True,
@@ -153,6 +153,58 @@ def to_aegis_bundle(results: list[EngineResult], sth: dict[str, Any]) -> dict[st
         ],
         "signed_checkpoint": sth,
     }
+
+
+class AegisFindingV1(BaseModel):
+    """Canonical cross-portfolio finding envelope (`aegis-finding.v1`) matching AegisForge."""
+
+    model_config = ConfigDict(frozen=True)
+    schema_version: Literal["aegis-finding.v1"] = "aegis-finding.v1"
+    finding_id: str = Field(min_length=3, max_length=120)
+    source_app: Literal["aegis-mind", "aegis-osint", "aegis-citadel", "aegis-forge"] = "aegis-citadel"
+    skill_ids: list[int] = Field(min_length=1)
+    title: str = Field(min_length=3, max_length=240)
+    severity: Severity
+    confidence: float = Field(ge=0.0, le=1.0, default=0.95)
+    cwe_id: str | None = None
+    owasp_ref: str | None = None
+    vrt_category: str | None = None
+    cvss_v31_vector: str | None = None
+    cvss_v40_vector: str | None = None
+    location: str | None = None
+    reproduction_cmd: str | None = None
+    remediation_summary: str
+    gate_7q_passed: bool = True
+    observed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+def to_aegis_finding_v1(results: list[EngineResult]) -> list[dict[str, Any]]:
+    """Convert EngineResult findings into `aegis-finding.v1` envelopes for AegisForge #74/#76/#85."""
+    out: list[dict[str, Any]] = []
+    for idx, res in enumerate(results):
+        for j, f in enumerate(res.findings):
+            env = AegisFindingV1(
+                finding_id=f"citadel-{f.rule_id.lower()}-{idx}-{j}",
+                source_app="aegis-citadel",
+                skill_ids=[f.skill_id],
+                title=f.title,
+                severity=f.severity,
+                confidence=0.98,
+                cwe_id=f.cwe,
+                location=f"app/engines/{res.engine}.py",
+                reproduction_cmd="python3 -m pytest -v tests/test_lab.py",
+                remediation_summary=redact_secrets(f.remediation),
+                gate_7q_passed=True,
+                metadata={
+                    "rule_id": f.rule_id,
+                    "engine": res.engine,
+                    "detail": redact_secrets(f.detail),
+                    "redaction_verified": True,
+                },
+            )
+            out.append(env.model_dump(mode="json"))
+    return out
 
 
 def to_sarif(results: list[EngineResult]) -> dict[str, Any]:

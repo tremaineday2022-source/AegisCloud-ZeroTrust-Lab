@@ -1,9 +1,10 @@
-"""AegisCloud Zero-Trust Lab — FastAPI Server (port 8003, strict CSP, zero-CDN PWA)."""
+"""AegisCloud Zero-Trust Lab (AegisCitadel) — FastAPI Server (port 8004, strict CSP, zero-CDN PWA)."""
 
 from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +16,34 @@ from pydantic import BaseModel, Field
 
 from app.engines import ENGINES, run_engine
 from app.scenarios import SCENARIO_BY_ID, SCENARIOS
-from app.schemas import EngineResult, Mode, TamperEvidentLedger, to_aegis_bundle, to_sarif
+from app.schemas import (
+    EngineResult,
+    Mode,
+    TamperEvidentLedger,
+    to_aegis_bundle,
+    to_aegis_finding_v1,
+    to_sarif,
+)
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+
+
+def _configured_port() -> int:
+    try:
+        return int(os.environ.get("PORT", "8004"))
+    except ValueError:
+        return 8004
+
+
+def _is_production() -> bool:
+    return os.environ.get("APP_ENV", "development").strip().lower() == "production"
+
+
+def _guard_vulnerable_mode(mode: Mode) -> None:
+    """Matching AegisMind & AegisForge invariant: lock vulnerable lab routes to 404 in production."""
+    if mode == "vulnerable" and _is_production():
+        raise HTTPException(404, "Not Found")
+
 
 MODULE_DIFFS: dict[str, str] = {
     "http_edge": (
@@ -80,8 +106,8 @@ class CustomAuditRequest(BaseModel):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="AegisCloud Zero-Trust Lab",
-        version="1.0.0",
+        title="AegisCloud Zero-Trust Lab (AegisCitadel)",
+        version="1.1.0",
         description="19-Skill Category 4 Offline Cloud, Kubernetes, Network & Enterprise IAM Workbench.",
     )
     ledger = TamperEvidentLedger()
@@ -105,9 +131,10 @@ def create_app() -> FastAPI:
     async def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "app": "aegis-cloud-zerotrust-lab",
-            "version": "1.0.0",
-            "port": 8003,
+            "app": "aegis-citadel",
+            "version": "1.1.0",
+            "port": _configured_port(),
+            "app_env": os.environ.get("APP_ENV", "development"),
             "engines": sorted(ENGINES),
             "scenarios": len(SCENARIOS),
             "skills_covered": 19,
@@ -117,11 +144,11 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/capabilities")
     async def capabilities() -> dict[str, Any]:
         return {
-            "app": "aegis-cloud-zerotrust-lab",
+            "app": "aegis-citadel",
             "category": "Category 4 — Cloud, Network, K8s & Enterprise Identity",
             "skills": sorted({s.skill_id for s in SCENARIOS}),
             "engines": sorted(ENGINES),
-            "exports": ["aegis.bundle.v1", "sarif-2.1.0"],
+            "exports": ["aegis.bundle.v1", "aegis-finding.v1", "sarif-2.1.0"],
             "offline_only": True,
         }
 
@@ -135,6 +162,7 @@ def create_app() -> FastAPI:
         if sc is None:
             raise HTTPException(404, f"unknown scenario {scenario_id!r}")
         mode: Mode = body.mode if body else "hardened"
+        _guard_vulnerable_mode(mode)
         res = run_engine(sc.engine, sc.payload, mode)
         ledger.append(f"run:{scenario_id}:{mode}", res.summary)
         return {"scenario": sc.model_dump(), "result": res.model_dump()}
@@ -142,6 +170,7 @@ def create_app() -> FastAPI:
     @app.post("/api/run-all")
     async def run_all(body: RunRequest | None = None) -> dict[str, Any]:
         mode: Mode = body.mode if body else "hardened"
+        _guard_vulnerable_mode(mode)
         rows: list[dict[str, Any]] = []
         results: list[EngineResult] = []
         atk_blocked = atk_total = ben_clean = ben_total = 0
@@ -162,7 +191,8 @@ def create_app() -> FastAPI:
         fpr = round((ben_total - ben_clean) / ben_total, 4) if ben_total else 0.0
         recall = round(atk_blocked / atk_total, 4) if atk_total else 0.0
         ledger.append(
-            f"run_all:{mode}", f"attacks={atk_blocked}/{atk_total} benign_clean={ben_clean}/{ben_total}"
+            f"run_all:{mode}",
+            f"attacks={atk_blocked}/{atk_total} benign_clean={ben_clean}/{ben_total}",
         )
         return {
             "mode": mode,
@@ -181,6 +211,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/audit/custom")
     async def audit_custom(body: CustomAuditRequest) -> dict[str, Any]:
+        _guard_vulnerable_mode(body.mode)
         try:
             if body.format == "raw_http":
                 payload: dict[str, Any] = {"raw_http": body.content}
@@ -223,7 +254,20 @@ def create_app() -> FastAPI:
         results = last_results or [
             run_engine(s.engine, s.payload, "hardened") for s in SCENARIOS if s.kind == "attack"
         ]
-        return JSONResponse(to_aegis_bundle(results, ledger.signed_head()))
+        return JSONResponse(to_aegis_bundle(results, ledger.signed_head(), port=_configured_port()))
+
+    @app.post("/api/export/aegis-finding-v1")
+    async def export_finding_v1() -> JSONResponse:
+        results = last_results or [
+            run_engine(s.engine, s.payload, "hardened") for s in SCENARIOS if s.kind == "attack"
+        ]
+        return JSONResponse(
+            {
+                "schema_version": "aegis-finding.v1",
+                "source_app": "aegis-citadel",
+                "findings": to_aegis_finding_v1(results),
+            }
+        )
 
     @app.post("/api/export/sarif")
     async def export_sarif() -> JSONResponse:

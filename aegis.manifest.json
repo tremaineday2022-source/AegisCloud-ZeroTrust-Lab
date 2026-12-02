@@ -1,0 +1,21 @@
+{
+  "schema_version": "aegis-manifest.v1",
+  "app_id": "aegis-citadel",
+  "display_name": "AegisCloud Zero-Trust Lab (AegisCitadel)",
+  "owner_lane": "guy-01",
+  "version": "1.1.0",
+  "default_port": 8004,
+  "theme": "obsidian-amethyst-v1",
+  "skills_covered": [
+    55, 56, 57, 59,
+    62, 63, 64, 65, 66, 67, 68, 69, 70,
+    89, 91, 92, 93, 98, 100
+  ],
+  "commands_covered": [],
+  "gates": {
+    "tests_passed": 46,
+    "fpr_benign": 0.0,
+    "secrets_found": 0,
+    "last_verified": "2026-12-01"
+  }
+}

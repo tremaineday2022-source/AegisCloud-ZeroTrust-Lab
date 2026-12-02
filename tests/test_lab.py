@@ -117,3 +117,62 @@ def test_custom_config_audit_yaml_and_raw_http() -> None:
     )
     assert r_http.status_code == 200
     assert r_http.json()["result"]["blocked"] is True
+
+
+def test_aegis_manifest_v1_schema_and_exact_19_skills() -> None:
+    import json
+    from pathlib import Path
+
+    manifest = json.loads((Path(__file__).resolve().parents[1] / "aegis.manifest.json").read_text("utf-8"))
+    assert manifest["schema_version"] == "aegis-manifest.v1"
+    assert manifest["app_id"] == "aegis-citadel"
+    assert manifest["owner_lane"] == "guy-01"
+    assert manifest["default_port"] == 8004
+    assert manifest["theme"] == "obsidian-amethyst-v1"
+    assert sorted(manifest["skills_covered"]) == sorted(
+        {55, 56, 57, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 89, 91, 92, 93, 98, 100}
+    )
+
+
+def test_export_aegis_finding_v1_matches_aegisforge_contract() -> None:
+    client = TestClient(create_app())
+    r = client.post("/api/export/aegis-finding-v1")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["schema_version"] == "aegis-finding.v1"
+    assert data["source_app"] == "aegis-citadel"
+    assert len(data["findings"]) == 19
+    sample = data["findings"][0]
+    assert sample["schema_version"] == "aegis-finding.v1"
+    assert sample["source_app"] == "aegis-citadel"
+    assert sample["gate_7q_passed"] is True
+    assert "supersecretprod99" not in r.text
+
+
+def test_app_env_production_locks_vulnerable_mode_to_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    client = TestClient(create_app())
+    assert client.post("/api/run/atk-055-smuggle", json={"mode": "vulnerable"}).status_code == 404
+    assert client.post("/api/run-all", json={"mode": "vulnerable"}).status_code == 404
+    assert (
+        client.post(
+            "/api/audit/custom",
+            json={
+                "engine": "http_edge",
+                "format": "raw_http",
+                "mode": "vulnerable",
+                "content": "GET / HTTP/1.1\r\n\r\n",
+            },
+        ).status_code
+        == 404
+    )
+    # Hardened mode remains available in production
+    assert client.post("/api/run/atk-055-smuggle", json={"mode": "hardened"}).status_code == 200
+
+
+def test_health_reports_default_port_8004_and_respects_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PORT", raising=False)
+    client = TestClient(create_app())
+    assert client.get("/api/v1/health").json()["port"] == 8004
+    monkeypatch.setenv("PORT", "8044")
+    assert client.get("/api/v1/health").json()["port"] == 8044
