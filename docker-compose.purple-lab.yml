@@ -1,0 +1,72 @@
+# Isolated Local-Only Docker Purple-Team Range (Zero External Egress)
+#
+# Safety invariants:
+# - Every published port is bound strictly to 127.0.0.1 (never 0.0.0.0)
+# - `aegis_isolated_range` uses `internal: true` so containers have ZERO external internet egress
+# - Containers run as non-root users with read_only rootfs, cap_drop: ALL, and no-new-privileges
+
+services:
+  aegis-cloud:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aegis-cloud-workbench
+    environment:
+      APP_ENV: development
+      PORT: "8004"
+    ports:
+      - "127.0.0.1:8004:8004"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - aegis_isolated_range
+
+  purple-target-vuln:
+    build:
+      context: ./purple_range
+      dockerfile: Dockerfile
+    container_name: aegis-purple-target-vuln
+    environment:
+      APP_ENV: development
+      TARGET_MODE: vulnerable
+    ports:
+      - "127.0.0.1:8090:8090"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - aegis_isolated_range
+
+  purple-target-hardened:
+    build:
+      context: ./purple_range
+      dockerfile: Dockerfile
+    container_name: aegis-purple-target-hardened
+    environment:
+      APP_ENV: development
+      TARGET_MODE: hardened
+    ports:
+      - "127.0.0.1:8091:8090"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - aegis_isolated_range
+
+networks:
+  aegis_isolated_range:
+    driver: bridge
+    internal: true

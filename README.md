@@ -171,19 +171,25 @@ curl -s http://127.0.0.1:8004/api/audit | jq '.signed_tree_head'
 
 - **Zero-CDN, Strict-CSP, `textContent`-Only PWA (`http://127.0.0.1:8004/`, configurable via `PORT`)** with canonical `aegis-tokens.css`
 - **38-Scenario Live Scoreboard** (19 Attack/Misconfig vs. 19 Hard-Negative Benign Controls at `0.0%` FPR + 95% Wilson CI)
+- **Interactive Red-Team Evasion Mutator & Bypass Lab (`POST /api/redteam/mutate`)** — fires automated adversarial evasion variants (RFC 9112 space-before-colon smuggling, K8s `hostPID`/`SYS_ADMIN` escapes, 3-hop cyclic IAM escalation, Entra/Okta/NTLM/Vault/ZTNA bypasses) side-by-side against `vulnerable` vs. `hardened` engines and auto-generates copy-paste `pytest` regression tests
+- **Blind Purple-Team Triage & Incident Drill (`POST /api/drill/start`, `/api/drill/grade`)** — strips all labels and grades your Red diagnosis (`attack` vs. `benign` + Skill ID) and Blue remediation across all 38 scenarios
+- **Isolated Local Docker Purple-Team Range ([`docker-compose.purple-lab.yml`](docker-compose.purple-lab.yml) + [`purple_range/PURPLE_LAB_RUNBOOK.md`](purple_range/PURPLE_LAB_RUNBOOK.md))** — `internal: true` zero-egress Docker bridge with `127.0.0.1`-only live vulnerable (`8090`) vs. hardened (`8091`) HTTP targets for `curl` / Burp / OWASP ZAP practice
 - **Interactive SVG IAM Privilege-Escalation Graph** + **Raw HTTP/1.1 Smuggling Frame Inspector**
 - **Paste Your Own Config Auditor** (YAML, JSON, Raw HTTP/1.1) + **Vulnerable vs. Hardened Diffs**
-- **Production Safety Lock:** Setting `APP_ENV=production` locks all vulnerable lab execution routes to `404 Not Found`
+- **Production Safety Lock:** Setting `APP_ENV=production` locks all vulnerable & red-team execution routes to `404 Not Found`
 - **Ed25519 Signed Tree Head Audit Ledger** + **`aegis.manifest.json`, `aegis-finding.v1`, `aegis.bundle.v1` & SARIF 2.1.0 Export** (plug-and-play with `AegisForge` `#85` & `AegisWatch` `#130`)
 
 ## Quick Start & Verification
 
 ```bash
 pip install -r requirements.txt
-ruff format --check . && ruff check . && mypy app tests tools
-python3 -m pytest -v                 # 46 tests: 19/19 attacks blocked, 19/19 benign clean (0.0% FPR)
+ruff format --check . && ruff check . && mypy app tests tools purple_range
+python3 -m pytest -v                 # 56 tests: 19/19 attacks, 19/19 benign (0.0% FPR), Mutator, Blind Drill & Purple Range
 python3 tools/mutation_check.py      # 19/19 = 100.0% single-bug security mutation kill rate
 sh scripts/run_lab.sh                # opens Command Center at http://127.0.0.1:8004/
+
+# Optional: launch the isolated 127.0.0.1-only Docker Purple-Team live-wire range (zero external egress)
+docker compose -f docker-compose.purple-lab.yml up --build -d
 ```
 
 ---

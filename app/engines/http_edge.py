@@ -16,17 +16,18 @@ _UNKEYED_POISON_HEADERS = frozenset(
 _ALLOWED_VHOSTS = frozenset({"api.aegis.example", "app.aegis.example", "localhost", "127.0.0.1"})
 
 
-def _parse_raw_http_headers(raw_http: str) -> tuple[str, list[tuple[str, str]], str]:
+def _parse_raw_http_headers(raw_http: str) -> tuple[str, list[tuple[str, str, bool]], str]:
     head, _, body = raw_http.partition("\r\n\r\n")
     if not body and "\n\n" in raw_http:
         head, _, body = raw_http.partition("\n\n")
     lines = [ln for ln in head.replace("\r\n", "\n").split("\n") if ln]
     req_line = lines[0] if lines else ""
-    headers: list[tuple[str, str]] = []
+    headers: list[tuple[str, str, bool]] = []
     for ln in lines[1:]:
         if ":" in ln:
-            k, v = ln.split(":", 1)
-            headers.append((k.strip().lower(), v.strip()))
+            raw_k, v = ln.split(":", 1)
+            has_ws_before_colon = raw_k != raw_k.rstrip(" \t")
+            headers.append((raw_k.strip().lower(), v.strip(), has_ws_before_colon))
     return req_line, headers, body
 
 
@@ -39,11 +40,14 @@ def evaluate_http_edge(payload: dict[str, Any], mode: Mode = "hardened") -> Engi
     raw_http = payload.get("raw_http")
     if isinstance(raw_http, str) and raw_http.strip():
         req_line, headers, body = _parse_raw_http_headers(raw_http)
-        cls = [v for k, v in headers if k == "content-length"]
-        tes = [v.lower() for k, v in headers if k == "transfer-encoding"]
-        obfuscated_te = any(
-            k.startswith("transfer-encoding") and k != "transfer-encoding" for k, _ in headers
-        ) or any("chunked" in v and v != "chunked" for v in tes)
+        cls = [v for k, v, _ in headers if k == "content-length"]
+        tes = [v.lower() for k, v, _ in headers if k == "transfer-encoding"]
+        ws_smuggle = any(ws and k in ("content-length", "transfer-encoding") for k, _, ws in headers)
+        obfuscated_te = (
+            ws_smuggle
+            or any(k.startswith("transfer-encoding") and k != "transfer-encoding" for k, _, _ in headers)
+            or any("chunked" in v and v != "chunked" for v in tes)
+        )
         has_cl_te = bool(cls and (tes or obfuscated_te))
         has_dual_cl = len(set(cls)) > 1
         visualizer["frames"].append(
@@ -51,6 +55,7 @@ def evaluate_http_edge(payload: dict[str, Any], mode: Mode = "hardened") -> Engi
                 "request_line": req_line,
                 "content_length": cls,
                 "transfer_encoding": tes,
+                "ws_before_colon": ws_smuggle,
                 "body_preview": body[:120],
                 "desync_detected": has_cl_te or has_dual_cl or obfuscated_te,
             }

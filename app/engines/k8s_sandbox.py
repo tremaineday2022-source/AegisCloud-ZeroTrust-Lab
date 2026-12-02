@@ -54,6 +54,12 @@ def evaluate_k8s_sandbox(payload: dict[str, Any], mode: Mode = "hardened") -> En
                 "Deployment",
             ):
                 issues.append("automountServiceAccountToken not set to false")
+            if (
+                pod_spec.get("hostPID") is True
+                or pod_spec.get("hostNetwork") is True
+                or pod_spec.get("hostIPC") is True
+            ):
+                issues.append("pod shares host namespace (hostPID/hostNetwork/hostIPC)")
             for vol in pod_spec.get("volumes") or []:
                 hp = _as_dict(vol.get("hostPath")) if isinstance(vol, dict) else {}
                 if hp and "/docker.sock" in str(hp.get("path") or ""):
@@ -64,6 +70,13 @@ def evaluate_k8s_sandbox(payload: dict[str, Any], mode: Mode = "hardened") -> En
                 sc = _as_dict(c.get("securityContext"))
                 if sc.get("privileged") is True:
                     issues.append(f"container {c.get('name')} runs privileged")
+                if sc.get("allowPrivilegeEscalation") is True:
+                    issues.append(f"container {c.get('name')} sets allowPrivilegeEscalation: true")
+                caps = _as_dict(sc.get("capabilities"))
+                added_caps = {str(cap).upper() for cap in (caps.get("add") or [])}
+                risky_caps = sorted(added_caps & {"SYS_ADMIN", "SYS_PTRACE", "NET_ADMIN", "ALL"})
+                if risky_caps:
+                    issues.append(f"container {c.get('name')} adds dangerous capabilities {risky_caps}")
                 if sc.get("runAsNonRoot") is not True:
                     issues.append(f"container {c.get('name')} missing runAsNonRoot: true")
                 if sc.get("readOnlyRootFilesystem") is not True:
@@ -76,11 +89,15 @@ def evaluate_k8s_sandbox(payload: dict[str, Any], mode: Mode = "hardened") -> En
                         skill_id=62,
                         title="Kubernetes & Container Hardening Violation",
                         severity="critical"
-                        if any("docker.sock" in i or "privileged" in i or "anonymous" in i for i in issues)
+                        if any(
+                            tok in i
+                            for i in issues
+                            for tok in ("docker.sock", "privileged", "anonymous", "hostPID", "capabilities")
+                        )
                         else "high",
                         cwe="CWE-250",
                         detail="; ".join(issues),
-                        remediation="Run containers non-root with readOnlyRootFilesystem: true, set automountServiceAccountToken: false, never mount docker.sock, disable --anonymous-auth, and isolate Kubelet/etcd via NetworkPolicies.",
+                        remediation="Run containers non-root with readOnlyRootFilesystem: true, drop ALL capabilities, forbid hostPID/hostNetwork/allowPrivilegeEscalation, set automountServiceAccountToken: false, never mount docker.sock, disable --anonymous-auth, and isolate Kubelet/etcd via NetworkPolicies.",
                     )
                 )
 

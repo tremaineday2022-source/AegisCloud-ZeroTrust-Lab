@@ -15,6 +15,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.engines import ENGINES, run_engine
+from app.purple_lab import (
+    BlindDrillStore,
+    DrillGradeRequest,
+    DrillStartRequest,
+    MutateRequest,
+    run_evasion_mutator,
+)
 from app.scenarios import SCENARIO_BY_ID, SCENARIOS
 from app.schemas import (
     EngineResult,
@@ -111,8 +118,10 @@ def create_app() -> FastAPI:
         description="19-Skill Category 4 Offline Cloud, Kubernetes, Network & Enterprise IAM Workbench.",
     )
     ledger = TamperEvidentLedger()
+    drill_store = BlindDrillStore()
     last_results: list[EngineResult] = []
     app.state.ledger = ledger
+    app.state.drill_store = drill_store
     app.state.last_results = last_results
 
     @app.middleware("http")
@@ -132,12 +141,13 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app": "aegis-citadel",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "port": _configured_port(),
             "app_env": os.environ.get("APP_ENV", "development"),
             "engines": sorted(ENGINES),
             "scenarios": len(SCENARIOS),
             "skills_covered": 19,
+            "purple_features": ["evasion_mutator", "blind_drill", "isolated_docker_range"],
             "ledger_valid": ledger.verify_chain(),
         }
 
@@ -149,6 +159,7 @@ def create_app() -> FastAPI:
             "skills": sorted({s.skill_id for s in SCENARIOS}),
             "engines": sorted(ENGINES),
             "exports": ["aegis.bundle.v1", "aegis-finding.v1", "sarif-2.1.0"],
+            "purple_tools": ["/api/redteam/mutate", "/api/drill/start", "/api/drill/grade"],
             "offline_only": True,
         }
 
@@ -234,6 +245,43 @@ def create_app() -> FastAPI:
             raise HTTPException(422, f"invalid {body.format} input: {exc}") from exc
         ledger.append(f"custom:{body.engine}:{body.mode}", res.summary)
         return {"result": res.model_dump()}
+
+    @app.post("/api/redteam/mutate")
+    async def redteam_mutate(body: MutateRequest) -> dict[str, Any]:
+        """Run adversarial evasion mutations side-by-side (locked to 404 under APP_ENV=production)."""
+        _guard_vulnerable_mode("vulnerable")
+        try:
+            report = run_evasion_mutator(body.engine, body.format, body.content)
+        except (TypeError, ValueError, yaml.YAMLError) as exc:
+            raise HTTPException(422, f"invalid {body.format} seed: {exc}") from exc
+        s = report["summary"]
+        ledger.append(
+            f"redteam_mutate:{body.engine}",
+            f"variants={s['variants_tested']} caught={s['hardened_caught']} bypasses={s['bypasses_found']}",
+        )
+        return report
+
+    @app.post("/api/drill/start")
+    async def drill_start(body: DrillStartRequest | None = None) -> dict[str, Any]:
+        req = body or DrillStartRequest()
+        return drill_store.start(engine_filter=req.engine, seed=req.seed)
+
+    @app.post("/api/drill/grade")
+    async def drill_grade(body: DrillGradeRequest) -> dict[str, Any]:
+        try:
+            graded = drill_store.grade(
+                drill_id=body.drill_id,
+                verdict=body.verdict,
+                suspected_skill_id=body.suspected_skill_id,
+                remediation_key=body.remediation_key,
+            )
+        except KeyError as exc:
+            raise HTTPException(404, f"unknown or already graded drill_id {body.drill_id!r}") from exc
+        ledger.append(
+            f"drill_grade:{graded['answer_key']['scenario_id']}",
+            f"score={graded['score']} passed={graded['passed']}",
+        )
+        return graded
 
     @app.get("/api/diff/{module}")
     async def get_diff(module: str) -> dict[str, Any]:

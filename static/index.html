@@ -25,6 +25,8 @@
           <button class="nav-item active" data-view="scoreboard" type="button">Scoreboard (38)</button>
           <button class="nav-item" data-view="visualizers" type="button">IAM Graph &amp; Desync</button>
           <button class="nav-item" data-view="custom" type="button">Paste Config Audit</button>
+          <button class="nav-item" data-view="mutator" type="button">Red-Team Mutator</button>
+          <button class="nav-item" data-view="drill" type="button">Blind Purple Drill</button>
           <button class="nav-item" data-view="diffs" type="button">Vuln vs Hardened Diffs</button>
           <button class="nav-item" data-view="audit" type="button">Ed25519 Audit Ledger</button>
         </nav>
@@ -41,7 +43,7 @@
         <header class="topbar">
           <div>
             <h1 class="page-title">Cloud, Kubernetes &amp; Enterprise IAM Defense</h1>
-            <p class="page-sub">19 Category 4 skills · 38 deterministic scenarios · 0.0% FPR · 100% offline</p>
+            <p class="page-sub">19 Category 4 skills · 38 deterministic scenarios · Red-Team Mutator · Blind Purple Drill · 0.0% FPR</p>
           </div>
           <div class="topbar-actions">
             <button id="runAllBtn" class="btn btn-primary" type="button">Run All 38 Scenarios</button>
@@ -142,6 +144,87 @@ spec:
               <button id="runCustomBtn" class="btn btn-primary" type="button">Audit Pasted Config</button>
             </div>
             <pre id="customOutput" class="mono-box">Audit output will appear here.</pre>
+          </article>
+        </section>
+
+        <section id="view-mutator" class="view">
+          <article class="card">
+            <h2>Interactive Red-Team Evasion Mutator &amp; Bypass Lab</h2>
+            <p class="muted">Fire automated adversarial evasion mutations side-by-side against Vulnerable vs. Hardened engines and export ready-to-paste pytest regression tests.</p>
+            <div class="form-row">
+              <label class="field">
+                <span>Target Engine</span>
+                <select id="mutatorEngine">
+                  <option value="http_edge">HTTP Edge &amp; Desync (#55–57, #59, #98)</option>
+                  <option value="k8s_sandbox">K8s Escape, Capabilities &amp; mTLS (#62, #89, #92)</option>
+                  <option value="cloud_iam">Cloud IAM Cycles &amp; IMDSv1 (#63, #66)</option>
+                  <option value="enterprise_iam">Entra, Okta, NTLM, vCenter &amp; Edge (#64–70)</option>
+                  <option value="zero_trust_runtime">Event Bus, Vault &amp; ZTNA (#91, #93, #100)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Optional Seed Format</span>
+                <select id="mutatorFormat">
+                  <option value="raw_http">Raw HTTP/1.1</option>
+                  <option value="yaml">YAML</option>
+                  <option value="json">JSON</option>
+                </select>
+              </label>
+            </div>
+            <textarea id="mutatorInput" class="code-input" rows="5" spellcheck="false" placeholder="Optional seed payload (leave blank to run the built-in 5-variant evasion suite for the selected engine)..."></textarea>
+            <div class="form-actions">
+              <button id="runMutatorBtn" class="btn btn-primary" type="button">Fire Evasion Suite (Vuln vs. Hardened)</button>
+            </div>
+            <pre id="mutatorSummary" class="mono-box">Click "Fire Evasion Suite" to stress-test the selected engine.</pre>
+            <div id="mutatorList" class="scenario-grid"></div>
+            <h3>Auto-Generated Pytest Regression Test</h3>
+            <pre id="mutatorPytest" class="mono-box">Generated pytest code will appear here after running the mutator.</pre>
+          </article>
+        </section>
+
+        <section id="view-drill" class="view">
+          <article class="card">
+            <h2>Blind Purple-Team Triage &amp; Incident Drill</h2>
+            <p class="muted">Zero labels. Diagnose the raw artifact yourself: classify Attack vs. Benign, pick the exact Category 4 Skill ID, and choose the Blue-Team remediation.</p>
+            <div class="form-row">
+              <label class="field">
+                <span>Drill Scope</span>
+                <select id="drillEngine">
+                  <option value="all">Random Across All 38 Scenarios</option>
+                  <option value="http_edge">HTTP &amp; Edge</option>
+                  <option value="k8s_sandbox">K8s &amp; Seccomp</option>
+                  <option value="cloud_iam">Cloud &amp; IAM</option>
+                  <option value="enterprise_iam">Enterprise IAM</option>
+                  <option value="zero_trust_runtime">Zero-Trust Runtime</option>
+                </select>
+              </label>
+              <div class="form-actions">
+                <button id="startDrillBtn" class="btn btn-primary" type="button">Start Blind Drill</button>
+              </div>
+            </div>
+            <div id="drillStats" class="badge badge-live">Drills Completed: 0 · Avg Score: 0.0%</div>
+            <pre id="drillArtifact" class="mono-box">Click "Start Blind Drill" to receive an unlabeled raw artifact.</pre>
+            <div class="form-row">
+              <label class="field">
+                <span>1. Red Verdict (Attack vs. Benign)</span>
+                <select id="drillVerdict">
+                  <option value="attack">Attack / Misconfiguration</option>
+                  <option value="benign">Benign / Hardened Control</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>2. Suspected Skill ID</span>
+                <select id="drillSkill"></select>
+              </label>
+            </div>
+            <label class="field">
+              <span>3. Blue-Team Remediation Control</span>
+              <select id="drillRemediation"></select>
+            </label>
+            <div class="form-actions">
+              <button id="gradeDrillBtn" class="btn btn-primary" type="button">Submit Purple Diagnosis</button>
+            </div>
+            <pre id="drillResult" class="mono-box">Grading feedback and engine findings will appear here.</pre>
           </article>
         </section>
 

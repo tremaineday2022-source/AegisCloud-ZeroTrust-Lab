@@ -200,12 +200,107 @@
     URL.revokeObjectURL(url);
   }
 
+  let activeDrillId = null;
+
+  async function runMutator() {
+    const engine = document.getElementById('mutatorEngine').value;
+    const format = document.getElementById('mutatorFormat').value;
+    const content = document.getElementById('mutatorInput').value;
+    try {
+      const data = await api('/api/redteam/mutate', {
+        method: 'POST',
+        body: JSON.stringify({ engine, format, content }),
+      });
+      const s = data.summary;
+      document.getElementById('mutatorSummary').textContent =
+        'Engine: ' + data.engine +
+        ' | Variants: ' + s.variants_tested +
+        ' | Vuln Exposed: ' + s.vulnerable_exposed +
+        ' | Hardened Caught: ' + s.hardened_caught +
+        ' | Bypasses Found: ' + s.bypasses_found +
+        ' | Resilience: ' + (s.resilience_score * 100).toFixed(1) + '%';
+      document.getElementById('mutatorPytest').textContent = data.generated_pytest;
+      const list = document.getElementById('mutatorList');
+      list.replaceChildren();
+      for (const v of data.variants) {
+        const card = el('article', 'sc-card');
+        const top = el('div', 'sc-top');
+        top.appendChild(el('span', 'badge badge-live', 'Skill #' + v.skill_target + ' · ' + v.variant_id));
+        top.appendChild(
+          el(
+            'span',
+            v.bypass_discovered ? 'badge badge-high' : 'badge badge-low',
+            v.bypass_discovered ? 'BYPASS DISCOVERED' : 'HARDENED CAUGHT',
+          ),
+        );
+        card.appendChild(top);
+        card.appendChild(el('div', 'sc-title', v.technique));
+        card.appendChild(el('p', 'sc-desc', 'Rules: ' + (v.rule_ids.length ? v.rule_ids.join(', ') : 'none') + ' · ' + v.hardened_summary));
+        card.appendChild(el('pre', 'mono-box', v.payload_preview));
+        list.appendChild(card);
+      }
+      await loadAudit();
+    } catch (err) {
+      document.getElementById('mutatorSummary').textContent = 'Error: ' + err.message;
+    }
+  }
+
+  async function startDrill() {
+    const engine = document.getElementById('drillEngine').value;
+    const data = await api('/api/drill/start', {
+      method: 'POST',
+      body: JSON.stringify({ engine }),
+    });
+    activeDrillId = data.drill_id;
+    document.getElementById('drillArtifact').textContent = data.raw_artifact;
+    document.getElementById('drillResult').textContent = data.instructions;
+    document.getElementById('drillStats').textContent =
+      'Drills Completed: ' + data.session_stats.drills_completed +
+      ' · Avg Score: ' + data.session_stats.average_score + '%';
+    const skSel = document.getElementById('drillSkill');
+    skSel.replaceChildren();
+    for (const opt of data.skill_options) {
+      const o = el('option', '', opt.label);
+      o.value = String(opt.skill_id);
+      skSel.appendChild(o);
+    }
+    const remSel = document.getElementById('drillRemediation');
+    remSel.replaceChildren();
+    for (const opt of data.remediation_options) {
+      const o = el('option', '', opt.label);
+      o.value = opt.key;
+      remSel.appendChild(o);
+    }
+  }
+
+  async function gradeDrill() {
+    if (!activeDrillId) {
+      document.getElementById('drillResult').textContent = 'Start a Blind Drill first.';
+      return;
+    }
+    const verdict = document.getElementById('drillVerdict').value;
+    const suspected_skill_id = Number(document.getElementById('drillSkill').value);
+    const remediation_key = document.getElementById('drillRemediation').value;
+    const data = await api('/api/drill/grade', {
+      method: 'POST',
+      body: JSON.stringify({ drill_id: activeDrillId, verdict, suspected_skill_id, remediation_key }),
+    });
+    activeDrillId = null;
+    document.getElementById('drillStats').textContent =
+      'Drills Completed: ' + data.session_stats.drills_completed +
+      ' · Avg Score: ' + data.session_stats.average_score + '%';
+    document.getElementById('drillResult').textContent = JSON.stringify(data, null, 2);
+    await loadAudit();
+  }
+
   const COMMANDS = [
     { label: 'Run All 38 Scenarios', action: () => runAll() },
     { label: 'Switch to Hardened Mode', action: () => { setMode('hardened'); runAll(); } },
     { label: 'Switch to Vulnerable Mode', action: () => { setMode('vulnerable'); runAll(); } },
     { label: 'Open IAM Graph & HTTP Smuggling Visualizer', action: () => switchView('visualizers') },
     { label: 'Open Paste Your Own Config Auditor', action: () => switchView('custom') },
+    { label: 'Open Red-Team Evasion Mutator & Bypass Lab', action: () => switchView('mutator') },
+    { label: 'Start Blind Purple-Team Triage Drill', action: () => { switchView('drill'); startDrill(); } },
     { label: 'Open Vulnerable vs. Hardened Diffs', action: () => switchView('diffs') },
     { label: 'Open Ed25519 Audit Ledger', action: () => switchView('audit') },
   ];
@@ -248,6 +343,9 @@
     document.getElementById('modeVulnerable').addEventListener('click', () => setMode('vulnerable'));
     document.getElementById('runAllBtn').addEventListener('click', () => runAll());
     document.getElementById('runCustomBtn').addEventListener('click', () => runCustom());
+    document.getElementById('runMutatorBtn').addEventListener('click', () => runMutator());
+    document.getElementById('startDrillBtn').addEventListener('click', () => startDrill());
+    document.getElementById('gradeDrillBtn').addEventListener('click', () => gradeDrill());
     document.getElementById('exportBundleBtn').addEventListener('click', () => downloadExport('/api/export/aegis-bundle', 'aegis-cloud-bundle.v1.json'));
     document.getElementById('exportSarifBtn').addEventListener('click', () => downloadExport('/api/export/sarif', 'aegis-cloud.sarif.json'));
     document.getElementById('cmdPaletteBtn').addEventListener('click', openPalette);
