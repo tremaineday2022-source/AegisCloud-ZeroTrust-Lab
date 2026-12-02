@@ -1,0 +1,235 @@
+/**
+ * Aegis Ecosystem — Canonical "Obsidian & Amethyst" Design Token Specification (v1.0.0)
+ *
+ * Single Source of Truth translated 1:1 from:
+ *   Osint-ai-ultra-deep-/mobile/src/theme/tokens.ts
+ *
+ * Contract Rules:
+ *   - Strictly zero external stylesheet imports or CDN URLs (CSP default-src 'self' compliant).
+ *   - Strictly zero legacy grid-wallpaper backgrounds.
+ *   - Every semantic status tone MUST pair color + text label + accessible tone glyph
+ *     so color is never the sole indicator (WCAG 2.x AA/AAA).
+ *
+ * Verified WCAG 2.1 Contrast Ratios (exact sRGB luminance against #07060D bg / #110E1F surface):
+ *   - --aegis-text (#F5F3FF):          18.4:1 / 17.3:1  (exact 18.39:1 / 17.30:1, AAA)
+ *   - --aegis-text-muted (#A8A0C6):     8.2:1 /  7.7:1  (exact  8.17:1 /  7.69:1, AAA)
+ *   - --aegis-text-faint (#726996):     4.0:1 /  3.8:1  (exact  4.01:1 /  3.77:1 — decorative / large text / hints only, < 4.5:1)
+ *   - --aegis-accent-soft (#C4B5FD):   10.9:1 / 10.3:1  (exact 10.93:1 / 10.28:1, AAA)
+ *   - --aegis-accent-bright / --aegis-live (#A855F7): 5.1:1 / 4.8:1 (exact 5.10:1 / 4.80:1, AA)
+ *   - --aegis-inconclusive (#857DA8):   5.3:1 /  5.0:1  (exact  5.28:1 /  4.97:1, AA)
+ *   - --aegis-on-accent (#FFFFFF) on --aegis-accent (#7C3AED): 5.7:1 (exact 5.70:1, AA)
+ *   (Note: Osint-ai-ultra-deep-/mobile/src/theme/tokens.ts carries approximate ≈ 17.6:1 / 7.9:1
+ *    comments queued for Phase 8 comment polish; exact hex palette is 21/21 identical.)
+ *
+ * Accessible Semantic Tone Glyphs (zero icon-font dependency; pair with sr-only/visible label):
+ *   - legit        -> "✓"  (#10B981)  Passed / Hardened / Verified
+ *   - live         -> "●"  (#A855F7)  Live / Active / Streaming (badge text uses #C4B5FD for 10.6:1 AAA)
+ *   - elevated     -> "▲"  (#F59E0B)  Warning / Elevated / Advisory
+ *   - high         -> "■"  (#F43F5E)  Critical / Vulnerable / Blocked
+ *   - inconclusive -> "?"  (#857DA8)  Inconclusive / Skipped / Needs Review
+ *   - neutral      -> "•"  (#433372)  Neutral / Informational / Metadata
+ */
+
+:root {
+  /* Core Obsidian Surfaces */
+  --aegis-bg: #07060D;
+  --aegis-bg-elevated: #0C0A16;
+  --aegis-surface: #110E1F;
+  --aegis-surface-raised: #1A1530;
+  --aegis-surface-glow: #241B47;
+  --aegis-overlay: rgba(5, 4, 11, 0.86);
+
+  /* Crisp Hairline Borders & Subtle Depth */
+  --aegis-border: #261E40;
+  --aegis-border-strong: #433372;
+  --aegis-border-accent: #8B5CF6;
+
+  /* High-Contrast Typography Colors */
+  --aegis-text: #F5F3FF;
+  --aegis-text-muted: #A8A0C6;
+  --aegis-text-faint: #726996;
+  --aegis-on-accent: #FFFFFF;
+
+  /* Amethyst Primary & Secondary Accents */
+  --aegis-accent: #7C3AED;
+  --aegis-accent-bright: #A855F7;
+  --aegis-accent-soft: #C4B5FD;
+  --aegis-cyan: #22D3EE;
+
+  /* Semantic Status Tones (ALWAYS pair with label + tone glyph) */
+  --aegis-legit: #10B981;        /* ✓ */
+  --aegis-live: #A855F7;         /* ● */
+  --aegis-elevated: #F59E0B;     /* ▲ */
+  --aegis-high: #F43F5E;         /* ■ */
+  --aegis-inconclusive: #857DA8; /* ? */
+  --aegis-neutral: #433372;      /* • */
+
+  /* Subtle Atmospheric Top Glow & Elevation Shadows */
+  --aegis-atmosphere-top: radial-gradient(
+    900px 380px at 50% -120px,
+    rgba(124, 58, 237, 0.08),
+    rgba(7, 6, 13, 0) 70%
+  );
+  --aegis-inset-highlight: inset 0 1px 0 rgba(196, 181, 253, 0.06);
+  --aegis-glow-subtle: 0 10px 28px -18px rgba(0, 0, 0, 0.85), var(--aegis-inset-highlight);
+  --aegis-glow-violet: 0 0 0 1px rgba(168, 85, 247, 0.32), 0 12px 32px -12px rgba(124, 58, 237, 0.45);
+
+  /* Spacing Scale (1:1 with tokens.ts `space`) */
+  --aegis-space-xxs: 2px;
+  --aegis-space-xs: 4px;
+  --aegis-space-sm: 8px;
+  --aegis-space-md: 12px;
+  --aegis-space-lg: 16px;
+  --aegis-space-xl: 24px;
+  --aegis-space-xxl: 32px;
+
+  /* Border Radii (1:1 with tokens.ts `radius`) */
+  --aegis-radius-sm: 6px;
+  --aegis-radius-md: 10px;
+  --aegis-radius-lg: 14px;
+  --aegis-radius-xl: 18px;
+  --aegis-radius-pill: 999px;
+
+  /* Typography Families (Zero External Webfont Dependencies) */
+  --aegis-font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --aegis-font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Typography Scale (1:1 with tokens.ts `type`) */
+  --aegis-type-hero-size: 28px;
+  --aegis-type-hero-weight: 800;
+  --aegis-type-hero-tracking: -0.4px;
+
+  --aegis-type-title-size: 23px;
+  --aegis-type-title-weight: 700;
+  --aegis-type-title-tracking: -0.2px;
+
+  --aegis-type-heading-size: 17px;
+  --aegis-type-heading-weight: 600;
+  --aegis-type-heading-tracking: -0.1px;
+
+  --aegis-type-body-size: 15px;
+  --aegis-type-body-line-height: 22px;
+
+  --aegis-type-small-size: 13px;
+  --aegis-type-small-line-height: 19px;
+
+  --aegis-type-label-size: 11px;
+  --aegis-type-label-weight: 700;
+  --aegis-type-label-tracking: 0.9px;
+
+  --aegis-type-mono-size: 13px;
+
+  /* Shared Command Center Layout Geometry & Breakpoints */
+  --aegis-rail-width: 248px;
+  --aegis-content-max: 960px;
+  --aegis-content-wide: 1240px;
+  --aegis-bp-tablet: 768px;
+  --aegis-bp-desktop: 1024px;
+  --aegis-bp-wide: 1360px;
+}
+
+/* Base Surface Reset (Obsidian canvas with subtle top atmosphere, zero wallpaper grid) */
+html,
+body {
+  background-color: var(--aegis-bg);
+  background-image: var(--aegis-atmosphere-top);
+  background-repeat: no-repeat;
+  color: var(--aegis-text);
+  font-family: var(--aegis-font-sans);
+  font-size: var(--aegis-type-body-size);
+  line-height: var(--aegis-type-body-line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular-nums utility for aligned metrics, timings, CVSS scores, and line numbers */
+.aegis-mono {
+  font-family: var(--aegis-font-mono);
+  font-size: var(--aegis-type-mono-size);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Canonical Card Surface (max 2-level nesting rule enforced by design contract) */
+.aegis-card {
+  background-color: var(--aegis-surface);
+  border: 1px solid var(--aegis-border);
+  border-radius: var(--aegis-radius-lg);
+  box-shadow: var(--aegis-glow-subtle);
+}
+
+.aegis-card-raised {
+  background-color: var(--aegis-surface-raised);
+  border: 1px solid var(--aegis-border-strong);
+  border-radius: var(--aegis-radius-md);
+}
+
+.aegis-card-focus {
+  border-color: var(--aegis-border-accent);
+  box-shadow: var(--aegis-glow-violet);
+}
+
+/* Accessible Tone Badge Helpers (always render glyph + visible text inside).
+ * Opaque --aegis-bg-elevated (#0C0A16) pill surface guarantees identical WCAG 2.1 AA/AAA
+ * contrast (>= 5.13:1) whether rendered on --aegis-surface (#110E1F) or --aegis-surface-raised (#1A1530).
+ */
+.aegis-tone-legit {
+  color: var(--aegis-legit);          /* #10B981 on #0C0A16 = 7.73:1 (AAA) */
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background-color: var(--aegis-bg-elevated);
+}
+
+.aegis-tone-live {
+  color: var(--aegis-accent-soft);    /* #C4B5FD on #0C0A16 = 10.62:1 (AAA); --aegis-live (#A855F7) border */
+  border: 1px solid rgba(168, 85, 247, 0.48);
+  background-color: var(--aegis-bg-elevated);
+}
+
+.aegis-tone-elevated {
+  color: var(--aegis-elevated);       /* #F59E0B on #0C0A16 = 9.13:1 (AAA) */
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background-color: var(--aegis-bg-elevated);
+}
+
+.aegis-tone-high {
+  color: var(--aegis-high);           /* #F43F5E on #0C0A16 = 5.34:1 (AA) */
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  background-color: var(--aegis-bg-elevated);
+}
+
+.aegis-tone-inconclusive {
+  color: var(--aegis-inconclusive);   /* #857DA8 on #0C0A16 = 5.13:1 (AA) */
+  border: 1px solid rgba(133, 125, 168, 0.45);
+  background-color: var(--aegis-bg-elevated);
+}
+
+.aegis-tone-neutral {
+  color: var(--aegis-text-muted);     /* #A8A0C6 on #0C0A16 = 7.95:1 (AAA) */
+  border: 1px solid var(--aegis-border-strong);
+  background-color: var(--aegis-bg-elevated);
+}
+
+/* Focus-visible keyboard ring for full keyboard accessibility */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--aegis-border-accent);
+  outline-offset: 2px;
+}
+
+/* Desktop Command Rail Breakpoint Helper (>= 1024px) */
+@media (min-width: 1024px) {
+  .aegis-shell {
+    display: grid;
+    grid-template-columns: var(--aegis-rail-width) minmax(0, 1fr);
+    min-height: 100vh;
+  }
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

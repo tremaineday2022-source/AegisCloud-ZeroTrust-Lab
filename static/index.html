@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AegisCloud Zero-Trust Lab — 19-Skill Cloud, K8s &amp; Enterprise IAM Command Center</title>
+    <link rel="stylesheet" href="/static/aegis-tokens.css" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="rail" aria-label="AegisCloud navigation">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">AC</div>
+          <div>
+            <div class="brand-title">AegisCloud</div>
+            <div class="brand-sub">ZERO-TRUST LAB · CAT 4</div>
+          </div>
+        </div>
+        <button id="cmdPaletteBtn" class="cmd-trigger" type="button">
+          <span>Quick command…</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <nav class="nav-list">
+          <button class="nav-item active" data-view="scoreboard" type="button">Scoreboard (38)</button>
+          <button class="nav-item" data-view="visualizers" type="button">IAM Graph &amp; Desync</button>
+          <button class="nav-item" data-view="custom" type="button">Paste Config Audit</button>
+          <button class="nav-item" data-view="diffs" type="button">Vuln vs Hardened Diffs</button>
+          <button class="nav-item" data-view="audit" type="button">Ed25519 Audit Ledger</button>
+        </nav>
+        <div class="rail-footer">
+          <div class="badge badge-live" id="healthPill">Offline Engine · 19 Skills</div>
+          <div class="mode-switch">
+            <button id="modeHardened" class="pill active" type="button">Hardened</button>
+            <button id="modeVulnerable" class="pill" type="button">Vulnerable</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h1 class="page-title">Cloud, Kubernetes &amp; Enterprise IAM Defense</h1>
+            <p class="page-sub">19 Category 4 skills · 38 deterministic scenarios · 0.0% FPR · 100% offline</p>
+          </div>
+          <div class="topbar-actions">
+            <button id="runAllBtn" class="btn btn-primary" type="button">Run All 38 Scenarios</button>
+            <button id="exportBundleBtn" class="btn btn-ghost" type="button">Export aegis.bundle.v1</button>
+            <button id="exportSarifBtn" class="btn btn-ghost" type="button">Export SARIF</button>
+          </div>
+        </header>
+
+        <section class="kpi-grid" aria-label="Verification metrics">
+          <article class="kpi-card">
+            <div class="kpi-label">ATTACKS BLOCKED</div>
+            <div class="kpi-val" id="kpiAttacks">— / 19</div>
+            <div class="kpi-sub" id="kpiRecallCi">95% Wilson CI: —</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">BENIGN CONTROLS CLEAN</div>
+            <div class="kpi-val" id="kpiBenign">— / 19</div>
+            <div class="kpi-sub" id="kpiFpr">FPR: 0.0%</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">ACTIVE MODE</div>
+            <div class="kpi-val" id="kpiMode">HARDENED</div>
+            <div class="kpi-sub">Port 8003 · Zero Cloud Cost</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-label">ED25519 AUDIT CHAIN</div>
+            <div class="kpi-val" id="kpiLedger">VERIFIED</div>
+            <div class="kpi-sub" id="kpiLedgerCount">0 signed entries</div>
+          </article>
+        </section>
+
+        <section id="view-scoreboard" class="view active">
+          <div class="section-head">
+            <h2>19-Skill Attack &amp; Benign Control Matrix</h2>
+            <div class="filter-bar">
+              <button class="chip active" data-engine="all" type="button">All 5 Engines</button>
+              <button class="chip" data-engine="http_edge" type="button">HTTP &amp; Edge</button>
+              <button class="chip" data-engine="k8s_sandbox" type="button">K8s &amp; Seccomp</button>
+              <button class="chip" data-engine="cloud_iam" type="button">Cloud &amp; IAM</button>
+              <button class="chip" data-engine="enterprise_iam" type="button">Enterprise IAM</button>
+              <button class="chip" data-engine="zero_trust_runtime" type="button">EventBus / Vault / ZTNA</button>
+            </div>
+          </div>
+          <div id="scenarioGrid" class="scenario-grid"></div>
+        </section>
+
+        <section id="view-visualizers" class="view">
+          <div class="viz-grid">
+            <article class="card">
+              <h2>IAM Privilege-Escalation BFS Graph (Skill #66)</h2>
+              <p class="muted">Bounded BFS detects cyclic trusts and missing sts:ExternalId Confused Deputy hops.</p>
+              <svg id="iamGraphSvg" class="graph-svg" viewBox="0 0 640 240" role="img" aria-label="IAM escalation graph"></svg>
+              <div id="iamPathSummary" class="mono-box">Click "Run All 38 Scenarios" to populate live escalation path.</div>
+            </article>
+            <article class="card">
+              <h2>HTTP/1.1 CL.TE Smuggling Frame Inspector (Skill #55)</h2>
+              <p class="muted">Raw-byte framing inspection independent of FastAPI header normalization.</p>
+              <pre id="httpFrameBox" class="mono-box">Click "Run All 38 Scenarios" to inspect CL.TE framing boundaries.</pre>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-custom" class="view">
+          <article class="card">
+            <h2>Paste Your Own Config Auditor</h2>
+            <p class="muted">Audit K8s YAML, AWS/Azure/GCP IAM JSON, Seccomp JSON, Entra/Okta policies, or raw HTTP/1.1 requests offline.</p>
+            <div class="form-row">
+              <label class="field">
+                <span>Engine</span>
+                <select id="customEngine">
+                  <option value="k8s_sandbox">K8s, Service Mesh &amp; Seccomp (#62, #89, #92)</option>
+                  <option value="http_edge">HTTP Transport, Cache, TLS &amp; Gateway (#55–59, #98)</option>
+                  <option value="cloud_iam">Cloud Posture &amp; IAM Graph (#63, #66)</option>
+                  <option value="enterprise_iam">Enterprise IAM &amp; Edge (#64, #65, #67–70)</option>
+                  <option value="zero_trust_runtime">Event Bus, Vault &amp; ZTNA (#91, #93, #100)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Format</span>
+                <select id="customFormat">
+                  <option value="yaml">YAML</option>
+                  <option value="json">JSON</option>
+                  <option value="raw_http">Raw HTTP/1.1</option>
+                </select>
+              </label>
+            </div>
+            <textarea id="customInput" class="code-input" rows="10" spellcheck="false">apiVersion: v1
+kind: Pod
+metadata:
+  name: demo-pod
+spec:
+  containers:
+    - name: api
+      image: python:3.12
+      securityContext:
+        privileged: true</textarea>
+            <div class="form-actions">
+              <button id="runCustomBtn" class="btn btn-primary" type="button">Audit Pasted Config</button>
+            </div>
+            <pre id="customOutput" class="mono-box">Audit output will appear here.</pre>
+          </article>
+        </section>
+
+        <section id="view-diffs" class="view">
+          <article class="card">
+            <h2>Vulnerable vs. Hardened Reference Diffs</h2>
+            <div class="filter-bar" id="diffButtons">
+              <button class="chip active" data-diff="http_edge" type="button">HTTP &amp; Edge</button>
+              <button class="chip" data-diff="k8s_sandbox" type="button">K8s &amp; Seccomp</button>
+              <button class="chip" data-diff="cloud_iam" type="button">Cloud &amp; IAM</button>
+              <button class="chip" data-diff="enterprise_iam" type="button">Enterprise IAM</button>
+              <button class="chip" data-diff="zero_trust_runtime" type="button">Zero-Trust Runtime</button>
+            </div>
+            <pre id="diffBox" class="mono-box">Select a module to view its hardened diff.</pre>
+          </article>
+        </section>
+
+        <section id="view-audit" class="view">
+          <article class="card">
+            <h2>Ed25519 Signed Tree Head &amp; Hash-Chained Audit Log</h2>
+            <pre id="sthBox" class="mono-box">Loading signed tree head…</pre>
+            <div id="auditList" class="audit-list"></div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="cmdDialog" class="cmd-dialog">
+      <div class="cmd-box">
+        <input id="cmdSearch" class="cmd-input" type="text" placeholder="Jump to view, run all, switch mode…" autocomplete="off" />
+        <div id="cmdResults" class="cmd-results"></div>
+      </div>
+    </dialog>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,269 @@
+'use strict';
+
+(function () {
+  const state = {
+    mode: 'hardened',
+    engineFilter: 'all',
+    scenarios: [],
+    resultsById: new Map(),
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    return node;
+  }
+
+  async function api(path, opts) {
+    const res = await fetch(path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  function switchView(name) {
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+    const target = document.getElementById('view-' + name);
+    if (target) target.classList.add('active');
+    if (name === 'diffs') loadDiff('http_edge');
+    if (name === 'audit') loadAudit();
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.getElementById('modeHardened').classList.toggle('active', mode === 'hardened');
+    document.getElementById('modeVulnerable').classList.toggle('active', mode === 'vulnerable');
+    document.getElementById('kpiMode').textContent = mode.toUpperCase();
+  }
+
+  function renderScenarios() {
+    const grid = document.getElementById('scenarioGrid');
+    grid.replaceChildren();
+    const visible = state.scenarios.filter((s) => state.engineFilter === 'all' || s.engine === state.engineFilter);
+    for (const sc of visible) {
+      const card = el('article', 'sc-card');
+      const top = el('div', 'sc-top');
+      top.appendChild(el('span', 'badge badge-live', 'Skill #' + sc.skill_id + ' · ' + sc.engine));
+      const res = state.resultsById.get(sc.scenario_id);
+      let badgeCls = sc.kind === 'attack' ? 'badge badge-warn' : 'badge badge-low';
+      let badgeTxt = sc.kind.toUpperCase();
+      if (res) {
+        if (sc.kind === 'attack') {
+          badgeCls = res.blocked ? 'badge badge-low' : 'badge badge-high';
+          badgeTxt = res.blocked ? 'BLOCKED' : 'BYPASSED';
+        } else {
+          badgeCls = !res.blocked ? 'badge badge-low' : 'badge badge-high';
+          badgeTxt = !res.blocked ? 'CLEAN (0% FP)' : 'FALSE POSITIVE';
+        }
+      }
+      top.appendChild(el('span', badgeCls, badgeTxt));
+      card.appendChild(top);
+      card.appendChild(el('div', 'sc-title', sc.title));
+      card.appendChild(el('p', 'sc-desc', sc.description));
+      if (res && res.findings && res.findings.length > 0) {
+        card.appendChild(el('div', 'mono-box', res.findings[0].rule_id + ': ' + res.findings[0].detail));
+      }
+      const btn = el('button', 'btn btn-ghost', 'Run in ' + state.mode);
+      btn.type = 'button';
+      btn.addEventListener('click', () => runOne(sc.scenario_id));
+      card.appendChild(btn);
+      grid.appendChild(card);
+    }
+  }
+
+  function renderVisualizers(rows) {
+    const iamRow = rows.find((r) => r.scenario.scenario_id === 'atk-066-iam-privesc');
+    if (iamRow && iamRow.result.graph) {
+      const g = iamRow.result.graph;
+      const svg = document.getElementById('iamGraphSvg');
+      svg.replaceChildren();
+      const coords = new Map();
+      const step = Math.max(150, Math.floor(540 / Math.max(1, g.nodes.length)));
+      g.nodes.forEach((n, idx) => coords.set(n.id, { x: 80 + idx * step, y: idx % 2 === 0 ? 110 : 155 }));
+      for (const e of g.edges) {
+        const a = coords.get(e.source);
+        const b = coords.get(e.target);
+        if (!a || !b) continue;
+        svg.appendChild(
+          svgEl('line', {
+            x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+            stroke: e.risky === 'true' ? '#F43F5E' : '#10B981',
+            'stroke-width': e.risky === 'true' ? 3 : 2,
+          }),
+        );
+      }
+      for (const n of g.nodes) {
+        const pt = coords.get(n.id);
+        svg.appendChild(
+          svgEl('circle', {
+            cx: pt.x, cy: pt.y, r: 22,
+            fill: n.is_admin ? '#4C121D' : '#1B1633',
+            stroke: n.is_admin ? '#F43F5E' : '#A855F7',
+            'stroke-width': 2,
+          }),
+        );
+        const lbl = svgEl('text', { x: pt.x, y: pt.y + 42, fill: '#F5F3FF', 'font-size': 12, 'text-anchor': 'middle' });
+        lbl.textContent = n.id;
+        svg.appendChild(lbl);
+      }
+      const pathTxt = g.escalation_paths.length
+        ? 'Detected escalation chain: ' + g.escalation_paths.map((p) => p.join(' -> ')).join(' | ')
+        : 'No privilege escalation path detected.';
+      document.getElementById('iamPathSummary').textContent = pathTxt;
+    }
+
+    const httpRow = rows.find((r) => r.scenario.scenario_id === 'atk-055-smuggle');
+    if (httpRow && httpRow.result.visualizer) {
+      document.getElementById('httpFrameBox').textContent = JSON.stringify(httpRow.result.visualizer, null, 2);
+    }
+  }
+
+  async function runOne(id) {
+    const data = await api('/api/run/' + encodeURIComponent(id), {
+      method: 'POST',
+      body: JSON.stringify({ mode: state.mode }),
+    });
+    state.resultsById.set(id, data.result);
+    renderScenarios();
+    await loadAudit();
+  }
+
+  async function runAll() {
+    const data = await api('/api/run-all', {
+      method: 'POST',
+      body: JSON.stringify({ mode: state.mode }),
+    });
+    for (const r of data.rows) state.resultsById.set(r.scenario.scenario_id, r.result);
+    const m = data.metrics;
+    document.getElementById('kpiAttacks').textContent = m.attacks_blocked + ' / ' + m.attacks_total;
+    document.getElementById('kpiBenign').textContent = m.benign_clean + ' / ' + m.benign_total;
+    document.getElementById('kpiFpr').textContent = 'FPR: ' + (m.fpr * 100).toFixed(1) + '%';
+    document.getElementById('kpiRecallCi').textContent =
+      '95% Wilson CI: [' + (m.recall_wilson_95[0] * 100).toFixed(1) + '%, ' + (m.recall_wilson_95[1] * 100).toFixed(1) + '%]';
+    renderScenarios();
+    renderVisualizers(data.rows);
+    await loadAudit();
+  }
+
+  async function loadDiff(mod) {
+    document.querySelectorAll('#diffButtons .chip').forEach((c) => c.classList.toggle('active', c.dataset.diff === mod));
+    const data = await api('/api/diff/' + encodeURIComponent(mod));
+    document.getElementById('diffBox').textContent = data.diff;
+  }
+
+  async function loadAudit() {
+    const data = await api('/api/audit');
+    document.getElementById('kpiLedger').textContent = data.valid ? 'VERIFIED' : 'TAMPERED';
+    document.getElementById('kpiLedgerCount').textContent = data.signed_tree_head.tree_size + ' signed entries';
+    document.getElementById('sthBox').textContent = JSON.stringify(data.signed_tree_head, null, 2);
+    const list = document.getElementById('auditList');
+    list.replaceChildren();
+    for (const e of data.entries.slice().reverse().slice(0, 15)) {
+      list.appendChild(el('div', 'audit-row', '#' + e.seq + ' · ' + e.event + ' — ' + e.detail + ' (' + e.entry_hash.slice(0, 12) + ')'));
+    }
+  }
+
+  async function runCustom() {
+    const engine = document.getElementById('customEngine').value;
+    const format = document.getElementById('customFormat').value;
+    const content = document.getElementById('customInput').value;
+    try {
+      const data = await api('/api/audit/custom', {
+        method: 'POST',
+        body: JSON.stringify({ engine, format, content, mode: state.mode }),
+      });
+      document.getElementById('customOutput').textContent = JSON.stringify(data.result, null, 2);
+      await loadAudit();
+    } catch (err) {
+      document.getElementById('customOutput').textContent = 'Error: ' + err.message;
+    }
+  }
+
+  async function downloadExport(endpoint, filename) {
+    const data = await api(endpoint, { method: 'POST' });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const COMMANDS = [
+    { label: 'Run All 38 Scenarios', action: () => runAll() },
+    { label: 'Switch to Hardened Mode', action: () => { setMode('hardened'); runAll(); } },
+    { label: 'Switch to Vulnerable Mode', action: () => { setMode('vulnerable'); runAll(); } },
+    { label: 'Open IAM Graph & HTTP Smuggling Visualizer', action: () => switchView('visualizers') },
+    { label: 'Open Paste Your Own Config Auditor', action: () => switchView('custom') },
+    { label: 'Open Vulnerable vs. Hardened Diffs', action: () => switchView('diffs') },
+    { label: 'Open Ed25519 Audit Ledger', action: () => switchView('audit') },
+  ];
+
+  function openPalette() {
+    const dlg = document.getElementById('cmdDialog');
+    const inp = document.getElementById('cmdSearch');
+    inp.value = '';
+    renderCommands('');
+    dlg.showModal();
+    inp.focus();
+  }
+
+  function renderCommands(q) {
+    const res = document.getElementById('cmdResults');
+    res.replaceChildren();
+    const ql = q.trim().toLowerCase();
+    for (const c of COMMANDS.filter((x) => !ql || x.label.toLowerCase().includes(ql))) {
+      const btn = el('button', 'cmd-item', c.label);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        document.getElementById('cmdDialog').close();
+        c.action();
+      });
+      res.appendChild(btn);
+    }
+  }
+
+  async function init() {
+    document.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+    document.querySelectorAll('#view-scoreboard .chip').forEach((c) =>
+      c.addEventListener('click', () => {
+        state.engineFilter = c.dataset.engine;
+        document.querySelectorAll('#view-scoreboard .chip').forEach((x) => x.classList.toggle('active', x === c));
+        renderScenarios();
+      }),
+    );
+    document.querySelectorAll('#diffButtons .chip').forEach((c) => c.addEventListener('click', () => loadDiff(c.dataset.diff)));
+    document.getElementById('modeHardened').addEventListener('click', () => setMode('hardened'));
+    document.getElementById('modeVulnerable').addEventListener('click', () => setMode('vulnerable'));
+    document.getElementById('runAllBtn').addEventListener('click', () => runAll());
+    document.getElementById('runCustomBtn').addEventListener('click', () => runCustom());
+    document.getElementById('exportBundleBtn').addEventListener('click', () => downloadExport('/api/export/aegis-bundle', 'aegis-cloud-bundle.v1.json'));
+    document.getElementById('exportSarifBtn').addEventListener('click', () => downloadExport('/api/export/sarif', 'aegis-cloud.sarif.json'));
+    document.getElementById('cmdPaletteBtn').addEventListener('click', openPalette);
+    document.getElementById('cmdSearch').addEventListener('input', (e) => renderCommands(e.target.value));
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openPalette();
+      }
+    });
+
+    const data = await api('/api/scenarios');
+    state.scenarios = data.scenarios;
+    renderScenarios();
+    await runAll();
+  }
+
+  window.addEventListener('DOMContentLoaded', () => { init().catch(console.error); });
+})();
