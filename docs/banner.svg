@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="AegisCloud — Pillar 04: 19 Category 4 Skills, HTTP Desync and Cache, Kubernetes Seccomp and mTLS, Cloud IAM Graphs, Entra, Okta, and ZTNA">
+  <defs>
+    <linearGradient id="bgGradC" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07060D"/>
+      <stop offset="55%" stop-color="#110E1F"/>
+      <stop offset="100%" stop-color="#1A1530"/>
+    </linearGradient>
+    <radialGradient id="cloudGlow" cx="18%" cy="50%" r="44%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#7C3AED" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#07060D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="amberGlowC" cx="86%" cy="30%" r="36%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#07060D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentBarC" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <pattern id="gridC" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#261E40" stroke-width="0.8" opacity="0.55"/>
+    </pattern>
+  </defs>
+
+  <!-- Obsidian backdrop + subtle 40px grid + glows -->
+  <rect width="1200" height="320" rx="18" fill="url(#bgGradC)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#gridC)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#cloudGlow)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#amberGlowC)"/>
+  <rect x="1.5" y="1.5" width="1197" height="317" rx="17" fill="none" stroke="#433372" stroke-width="1.5"/>
+
+  <!-- Top Cyan -> Amethyst -> Amber spectrum line -->
+  <rect x="44" y="26" width="1112" height="3" rx="1.5" fill="url(#accentBarC)" opacity="0.9"/>
+
+  <!-- Zero-Trust Hexagon Citadel & mTLS Mesh Emblem -->
+  <g transform="translate(80, 68)">
+    <!-- Outer Citadel Hexagon -->
+    <polygon points="82,14 146,51 146,125 82,162 18,125 18,51" fill="#0C0A16" stroke="#433372" stroke-width="2"/>
+    <polygon points="82,30 132,59 132,117 82,146 32,117 32,59" fill="#1A1530" fill-opacity="0.55" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="6,4"/>
+    <!-- mTLS Mesh Edges -->
+    <line x1="82" y1="30" x2="132" y2="117" stroke="#22D3EE" stroke-width="1.2" opacity="0.55"/>
+    <line x1="82" y1="30" x2="32" y2="117" stroke="#22D3EE" stroke-width="1.2" opacity="0.55"/>
+    <line x1="32" y1="59" x2="132" y2="59" stroke="#10B981" stroke-width="1.2" opacity="0.55"/>
+    <!-- Core Monogram -->
+    <circle cx="82" cy="88" r="28" fill="#1A1530" stroke="#A855F7" stroke-width="2.2"/>
+    <!-- Vertex Nodes -->
+    <circle cx="82" cy="30" r="4.5" fill="#22D3EE"/>
+    <circle cx="132" cy="59" r="4.5" fill="#10B981"/>
+    <circle cx="132" cy="117" r="4.5" fill="#F59E0B"/>
+    <circle cx="82" cy="146" r="4.5" fill="#A855F7"/>
+    <circle cx="32" cy="117" r="4.5" fill="#F43F5E"/>
+    <circle cx="32" cy="59" r="4.5" fill="#10B981"/>
+    <text x="82" y="95" text-anchor="middle" fill="#F5F3FF" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="21" font-weight="800">AC</text>
+  </g>
+
+  <!-- Brand Title & Tagline -->
+  <g transform="translate(284, 96)">
+    <text x="0" y="0" fill="#22D3EE" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="2.8">AEGIS CYBERSECURITY &amp; AI ENGINEERING SUITE · PILLAR 04</text>
+    <text x="0" y="54" fill="#F5F3FF" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="52" font-weight="800" letter-spacing="-1">AEGISCLOUD</text>
+    <text x="348" y="54" fill="#A855F7" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="19" font-weight="700">v1.1.0</text>
+    <text x="0" y="92" fill="#A8A0C6" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18.5" font-weight="500">HTTP Desync &amp; Cache · K8s/Seccomp/mTLS · Cloud IAM Graphs · Entra/Okta · ZTNA</text>
+  </g>
+
+  <!-- Verified Metric Pills -->
+  <g transform="translate(284, 226)" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12.5" font-weight="700">
+    <rect x="0" y="0" width="154" height="34" rx="17" fill="#241B47" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="77" y="21" text-anchor="middle" fill="#C4B5FD">19 CAT-4 SKILLS</text>
+
+    <rect x="166" y="0" width="142" height="34" rx="17" fill="#0D2631" stroke="#22D3EE" stroke-width="1.2"/>
+    <text x="237" y="21" text-anchor="middle" fill="#22D3EE">38 SCENARIOS</text>
+
+    <rect x="320" y="0" width="154" height="34" rx="17" fill="#0B2720" stroke="#10B981" stroke-width="1.2"/>
+    <text x="397" y="21" text-anchor="middle" fill="#10B981">0.0% BENIGN FPR</text>
+
+    <rect x="486" y="0" width="156" height="34" rx="17" fill="#0B2720" stroke="#10B981" stroke-width="1.2"/>
+    <text x="564" y="21" text-anchor="middle" fill="#10B981">19/19 MUTATIONS</text>
+
+    <rect x="654" y="0" width="218" height="34" rx="17" fill="#2A121C" stroke="#F43F5E" stroke-width="1.2"/>
+    <text x="763" y="21" text-anchor="middle" fill="#FDA4AF">RESEARCH &amp; EDUCATION</text>
+  </g>
+
+  <!-- Bottom subtle caption -->
+  <text x="44" y="296" fill="#726996" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5">100% Offline Pure-Python Workbench · Port 8004 · Ed25519 Signed Audit Ledger · APP_ENV=production 404 Lock</text>
+</svg>
