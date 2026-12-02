@@ -3,7 +3,7 @@
   "app_id": "aegis-citadel",
   "display_name": "AegisCloud Zero-Trust Lab (AegisCitadel)",
   "owner_lane": "guy-01",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "default_port": 8004,
   "theme": "obsidian-amethyst-v1",
   "skills_covered": [
@@ -13,7 +13,7 @@
   ],
   "commands_covered": [],
   "gates": {
-    "tests_passed": 61,
+    "tests_passed": 62,
     "fpr_benign": 0.0,
     "secrets_found": 0,
     "last_verified": "2026-12-02"

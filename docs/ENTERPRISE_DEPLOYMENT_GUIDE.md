@@ -41,13 +41,23 @@ You can also paste any SARIF 2.1.0 JSON directly into **`http://127.0.0.1:8004/`
 
 ---
 
-## 3. Drop-In GitHub Actions CI/CD Gate
+## 3. Authorized Staging Website DAST (OWASP ZAP Baseline -> GitHub Security Tab)
 
-Call [`.github/workflows/aegis-enterprise-gate.yml`](../.github/workflows/aegis-enterprise-gate.yml) from any company repository to scan every Pull Request, block critical/high issues automatically, post a Markdown summary to the PR job summary, and upload unified SARIF 2.1.0 findings straight into **GitHub → Security → Code Scanning**.
+Run official **OWASP ZAP Baseline** strictly against your company's explicitly authorized staging URL using [`.github/workflows/aegis-authorized-dast.yml`](../.github/workflows/aegis-authorized-dast.yml) (requires `confirm_written_authorization: YES`), or convert any local ZAP JSON report directly via CLI:
 
----
+```bash
+python3 -m app.cli ingest-zap report_json.json --format sarif --out zap-dast.sarif --fail-on high
+```
 
-## 4. Production Deployment Safety Checklist
+## 4. Drop-In GitHub Actions CI/CD Gate & 5-Pillar Suite Check
+
+- Call [`.github/workflows/aegis-enterprise-gate.yml`](../.github/workflows/aegis-enterprise-gate.yml) from any company repository to scan every Pull Request, block critical/high issues automatically, post a Markdown summary to the PR job summary, and upload unified SARIF 2.1.0 findings straight into **GitHub → Security → Code Scanning**.
+- Verify live 5-Pillar `130/130` portfolio integrity & zero port collisions across all 5 repos at any time:
+  ```bash
+  python3 tools/verify_five_pillar_suite.py
+  ```
+
+## 5. Production Deployment Safety Checklist
 
 When deploying any Aegis workbench inside a company environment:
 - Set **`APP_ENV=production`** — automatically locks all deliberately vulnerable/red-team lab routes to `404 Not Found` while keeping every defensive analyzer, SARIF hub, and audit ledger active.

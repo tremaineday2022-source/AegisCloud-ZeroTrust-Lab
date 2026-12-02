@@ -15,7 +15,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.engines import ENGINES, run_engine
-from app.enterprise_hub import IngestSarifRequest, ingest_sarif_documents
+from app.enterprise_hub import (
+    IngestSarifRequest,
+    IngestZapRequest,
+    convert_zap_json_to_sarif,
+    get_sample_enterprise_sarif,
+    ingest_sarif_documents,
+)
 from app.purple_lab import (
     BlindDrillStore,
     DrillGradeRequest,
@@ -142,7 +148,7 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app": "aegis-citadel",
-            "version": "1.3.0",
+            "version": "1.4.0",
             "port": _configured_port(),
             "app_env": os.environ.get("APP_ENV", "development"),
             "engines": sorted(ENGINES),
@@ -307,6 +313,23 @@ def create_app() -> FastAPI:
             f"tools={','.join(merged['tools_ingested'])} findings={merged['findings_total']}",
         )
         return merged
+
+    @app.post("/api/enterprise/ingest-zap")
+    async def enterprise_ingest_zap(body: IngestZapRequest) -> dict[str, Any]:
+        """Convert & ingest a native OWASP ZAP JSON report (`-J report_json.json`)."""
+        extra = to_aegis_finding_v1(last_results) if body.include_local_results and last_results else None
+        try:
+            sarif_doc = convert_zap_json_to_sarif(body.zap_report)
+            merged = ingest_sarif_documents([sarif_doc], extra_aegis_findings=extra)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        ledger.append("enterprise_zap_ingest", f"findings={merged['findings_total']}")
+        return merged
+
+    @app.get("/api/enterprise/sample-sarif")
+    async def enterprise_sample_sarif() -> dict[str, Any]:
+        """Return a realistic multi-tool Semgrep + Trivy + OWASP ZAP SARIF bundle for 1-click Hub demos."""
+        return {"sarif_documents": get_sample_enterprise_sarif()}
 
     @app.get("/api/diff/{module}")
     async def get_diff(module: str) -> dict[str, Any]:

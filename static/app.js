@@ -293,19 +293,46 @@
     await loadAudit();
   }
 
+  let lastEnterpriseReport = null;
+
+  function downloadTextFile(text, filename, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadSampleSarif() {
+    const data = await api('/api/enterprise/sample-sarif');
+    document.getElementById('sarifInput').value = JSON.stringify(data.sarif_documents, null, 2);
+    await ingestEnterpriseSarif();
+  }
+
   async function ingestEnterpriseSarif() {
     const raw = document.getElementById('sarifInput').value.trim();
     if (!raw) {
-      document.getElementById('sarifSummary').textContent = 'Paste a SARIF 2.1.0 JSON document first.';
+      document.getElementById('sarifSummary').textContent = 'Paste a SARIF 2.1.0 or OWASP ZAP JSON document first.';
       return;
     }
     try {
       const parsed = JSON.parse(raw);
-      const docs = Array.isArray(parsed) ? parsed : [parsed];
-      const data = await api('/api/enterprise/ingest-sarif', {
-        method: 'POST',
-        body: JSON.stringify({ sarif_documents: docs, include_local_results: false }),
-      });
+      let data;
+      if (!Array.isArray(parsed) && parsed && Array.isArray(parsed.site)) {
+        data = await api('/api/enterprise/ingest-zap', {
+          method: 'POST',
+          body: JSON.stringify({ zap_report: parsed, include_local_results: false }),
+        });
+      } else {
+        const docs = Array.isArray(parsed) ? parsed : [parsed];
+        data = await api('/api/enterprise/ingest-sarif', {
+          method: 'POST',
+          body: JSON.stringify({ sarif_documents: docs, include_local_results: false }),
+        });
+      }
+      lastEnterpriseReport = data;
       document.getElementById('sarifSummary').textContent = data.markdown_report;
       const list = document.getElementById('sarifFindingsList');
       list.replaceChildren();
@@ -379,7 +406,14 @@
     document.getElementById('runMutatorBtn').addEventListener('click', () => runMutator());
     document.getElementById('startDrillBtn').addEventListener('click', () => startDrill());
     document.getElementById('gradeDrillBtn').addEventListener('click', () => gradeDrill());
+    document.getElementById('loadSampleSarifBtn').addEventListener('click', () => loadSampleSarif());
     document.getElementById('ingestSarifBtn').addEventListener('click', () => ingestEnterpriseSarif());
+    document.getElementById('dlExecMdBtn').addEventListener('click', () => {
+      if (lastEnterpriseReport) downloadTextFile(lastEnterpriseReport.markdown_report, 'aegis-executive-report.md', 'text/markdown');
+    });
+    document.getElementById('dlFindingV1Btn').addEventListener('click', () => {
+      if (lastEnterpriseReport) downloadTextFile(JSON.stringify(lastEnterpriseReport, null, 2), 'aegis-findings.v1.json', 'application/json');
+    });
     document.getElementById('exportBundleBtn').addEventListener('click', () => downloadExport('/api/export/aegis-bundle', 'aegis-cloud-bundle.v1.json'));
     document.getElementById('exportSarifBtn').addEventListener('click', () => downloadExport('/api/export/sarif', 'aegis-cloud.sarif.json'));
     document.getElementById('cmdPaletteBtn').addEventListener('click', openPalette);

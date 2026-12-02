@@ -231,11 +231,14 @@ spec:
 
         <section id="view-enterprise" class="view">
           <article class="card">
-            <h2>Enterprise Multi-Tool SARIF 2.1.0 Ingestion Hub</h2>
-            <p class="muted">Paste real SARIF 2.1.0 JSON from Semgrep, Trivy, Gitleaks, Checkov, or OWASP ZAP to deduplicate, normalize to <code>aegis-finding.v1</code>, sign into the Ed25519 ledger, and generate an Executive Markdown Report.</p>
-            <textarea id="sarifInput" class="code-input" rows="8" spellcheck="false" placeholder='Paste a real SARIF 2.1.0 JSON object (e.g. from trivy fs --format sarif or semgrep --sarif)...'></textarea>
+            <h2>Enterprise Multi-Tool SARIF 2.1.0 &amp; OWASP ZAP Hub</h2>
+            <p class="muted">Paste real SARIF 2.1.0 JSON (Semgrep, Trivy, Gitleaks, Checkov, OWASP ZAP) or native OWASP ZAP JSON to deduplicate, normalize to <code>aegis-finding.v1</code>, sign into the Ed25519 ledger, and export Executive Reports.</p>
+            <textarea id="sarifInput" class="code-input" rows="8" spellcheck="false" placeholder='Paste a real SARIF 2.1.0 JSON object/array or OWASP ZAP JSON report...'></textarea>
             <div class="form-actions">
-              <button id="ingestSarifBtn" class="btn btn-primary" type="button">Ingest &amp; Normalize SARIF 2.1.0</button>
+              <button id="loadSampleSarifBtn" class="btn btn-ghost" type="button">Load Sample Semgrep + Trivy + ZAP Feed</button>
+              <button id="ingestSarifBtn" class="btn btn-primary" type="button">Ingest &amp; Normalize</button>
+              <button id="dlExecMdBtn" class="btn btn-ghost" type="button">Download Executive Report (.md)</button>
+              <button id="dlFindingV1Btn" class="btn btn-ghost" type="button">Download aegis-finding.v1 (.json)</button>
             </div>
             <pre id="sarifSummary" class="mono-box">Ingested severity summary and executive Markdown report will appear here.</pre>
             <div id="sarifFindingsList" class="scenario-grid"></div>

@@ -177,13 +177,55 @@ def test_enterprise_sarif_api_works_even_in_production_mode(monkeypatch: pytest.
 
 
 def test_enterprise_github_workflow_is_sha_pinned_and_valid_yaml() -> None:
-    wf_path = REPO_ROOT / ".github" / "workflows" / "aegis-enterprise-gate.yml"
-    assert wf_path.exists()
-    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
-    assert wf["permissions"]["contents"] == "read"
-    assert wf["permissions"]["security-events"] == "write"
-    steps = wf["jobs"]["enterprise-security-gate"]["steps"]
-    for step in steps:
-        uses = step.get("uses")
-        if uses:
-            assert re.search(r"@[0-9a-f]{40}$", str(uses)), f"Workflow action not SHA-pinned: {uses}"
+    for wf_name in ("aegis-enterprise-gate.yml", "aegis-authorized-dast.yml"):
+        wf_path = REPO_ROOT / ".github" / "workflows" / wf_name
+        assert wf_path.exists(), f"Missing workflow {wf_name}"
+        wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+        assert wf["permissions"]["contents"] == "read"
+        assert wf["permissions"]["security-events"] == "write"
+        for job in wf["jobs"].values():
+            for step in job["steps"]:
+                uses = step.get("uses")
+                if uses:
+                    assert re.search(r"@[0-9a-f]{40}$", str(uses)), f"Workflow action not SHA-pinned: {uses}"
+
+
+def test_owasp_zap_json_conversion_cli_and_api(tmp_path: Path) -> None:
+    zap_sample = {
+        "@version": "2.15.0",
+        "site": [
+            {
+                "@name": "https://staging.company.example",
+                "alerts": [
+                    {
+                        "pluginid": "10038",
+                        "alert": "Content Security Policy (CSP) Header Not Set",
+                        "riskcode": "3",
+                        "cweid": "693",
+                        "solution": "Enforce strict CSP.",
+                        "instances": [{"uri": "https://staging.company.example/login"}],
+                    }
+                ],
+            }
+        ],
+    }
+    zap_file = tmp_path / "report_json.json"
+    zap_file.write_text(json.dumps(zap_sample), encoding="utf-8")
+    out_sarif = tmp_path / "zap.sarif"
+    rc = cli_main(
+        ["ingest-zap", str(zap_file), "--format", "sarif", "--out", str(out_sarif), "--fail-on", "high"]
+    )
+    assert rc == 1
+    parsed = json.loads(out_sarif.read_text(encoding="utf-8"))
+    assert parsed["runs"][0]["tool"]["driver"]["name"] == "OWASP ZAP"
+    assert parsed["runs"][0]["results"][0]["ruleId"] == "ZAP-10038"
+
+    client = TestClient(create_app())
+    api_resp = client.post("/api/enterprise/ingest-zap", json={"zap_report": zap_sample})
+    assert api_resp.status_code == 200
+    assert api_resp.json()["findings_total"] == 1
+    assert api_resp.json()["findings"][0]["cwe_id"] == "CWE-693"
+
+    sample_resp = client.get("/api/enterprise/sample-sarif")
+    assert sample_resp.status_code == 200
+    assert len(sample_resp.json()["sarif_documents"]) == 3

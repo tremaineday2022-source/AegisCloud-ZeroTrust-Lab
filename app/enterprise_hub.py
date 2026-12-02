@@ -364,3 +364,174 @@ def build_executive_markdown(findings: list[dict[str, Any]], tools: list[str]) -
         rem = str(f.get("remediation_summary") or "").replace("\n", " ").replace("|", "/")[:140]
         lines.append(f"| **{sev}** | {title} | `{loc}` | `{cwe}` | {rem} |")
     return "\n".join(lines) + "\n"
+
+
+_ZAP_RISK_TO_LEVEL: dict[str, tuple[str, str]] = {
+    "3": ("error", "8.2"),
+    "2": ("warning", "5.5"),
+    "1": ("note", "3.1"),
+    "0": ("none", "0.0"),
+}
+
+
+class IngestZapRequest(BaseModel):
+    zap_report: dict[str, Any]
+    include_local_results: bool = False
+
+
+def convert_zap_json_to_sarif(zap_report: dict[str, Any]) -> dict[str, Any]:
+    """Convert an official OWASP ZAP JSON report (`site[].alerts[]`) into canonical SARIF 2.1.0."""
+    sites = zap_report.get("site")
+    if not isinstance(sites, list):
+        raise TypeError("Invalid OWASP ZAP JSON report: missing 'site' list")
+
+    rules_seen: dict[str, dict[str, Any]] = {}
+    results: list[dict[str, Any]] = []
+
+    for site in sites:
+        if not isinstance(site, dict):
+            continue
+        site_name = str(site.get("@name") or "https://staging.example")
+        for alert in site.get("alerts") or []:
+            if not isinstance(alert, dict):
+                continue
+            plugin_id = str(alert.get("pluginid") or alert.get("alertRef") or "ZAP-000")
+            rule_id = f"ZAP-{plugin_id}"
+            title = str(alert.get("alert") or alert.get("name") or rule_id)
+            riskcode = str(alert.get("riskcode") or "1")
+            level, sec_score = _ZAP_RISK_TO_LEVEL.get(riskcode, ("note", "3.1"))
+            cwe_num = str(alert.get("cweid") or "").strip()
+            tags = ["dast", "owasp-zap"]
+            if cwe_num and cwe_num != "-1":
+                tags.append(f"CWE-{cwe_num}")
+            solution = str(alert.get("solution") or alert.get("desc") or title).strip()
+
+            if rule_id not in rules_seen:
+                rules_seen[rule_id] = {
+                    "id": rule_id,
+                    "name": title,
+                    "shortDescription": {"text": title},
+                    "properties": {"security-severity": sec_score, "tags": tags},
+                }
+
+            instances = alert.get("instances") or [{"uri": site_name}]
+            if not isinstance(instances, list) or not instances:
+                instances = [{"uri": site_name}]
+            for inst in instances[:10]:
+                uri = str((inst or {}).get("uri") or site_name) if isinstance(inst, dict) else site_name
+                results.append(
+                    {
+                        "ruleId": rule_id,
+                        "level": level,
+                        "message": {"text": f"{title}: {solution}"[:400]},
+                        "locations": [{"physicalLocation": {"artifactLocation": {"uri": uri}}}],
+                    }
+                )
+
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "OWASP ZAP",
+                        "version": str(zap_report.get("@version") or "2.15"),
+                        "rules": list(rules_seen.values()),
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+
+
+def get_sample_enterprise_sarif() -> list[dict[str, Any]]:
+    """Return a realistic multi-tool Semgrep + Trivy + OWASP ZAP SARIF bundle for 1-click Hub demos."""
+    zap_sample = convert_zap_json_to_sarif(
+        {
+            "@version": "2.15.0",
+            "site": [
+                {
+                    "@name": "https://staging.company.example",
+                    "alerts": [
+                        {
+                            "pluginid": "10038",
+                            "alert": "Content Security Policy (CSP) Header Not Set",
+                            "riskcode": "2",
+                            "cweid": "693",
+                            "solution": "Enforce a strict default-src 'self' Content-Security-Policy header.",
+                            "instances": [{"uri": "https://staging.company.example/login"}],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    semgrep_sample: dict[str, Any] = {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "Semgrep",
+                        "rules": [
+                            {
+                                "id": "python.lang.security.audit.subprocess-shell-true",
+                                "properties": {"security-severity": "8.8", "tags": ["CWE-78"]},
+                            }
+                        ],
+                    }
+                },
+                "results": [
+                    {
+                        "ruleId": "python.lang.security.audit.subprocess-shell-true",
+                        "level": "error",
+                        "message": {"text": "Avoid subprocess calls with shell=True; pass an argument list."},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "services/deploy_hook.py"},
+                                    "region": {"startLine": 47},
+                                }
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    trivy_sample: dict[str, Any] = {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "Trivy",
+                        "rules": [
+                            {
+                                "id": "AVD-KSV-0017",
+                                "properties": {"security-severity": "9.4", "tags": ["CWE-250"]},
+                            }
+                        ],
+                    }
+                },
+                "results": [
+                    {
+                        "ruleId": "AVD-KSV-0017",
+                        "level": "error",
+                        "message": {"text": "Container 'payments-api' should not run as privileged."},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "k8s/payments-deploy.yaml"},
+                                    "region": {"startLine": 24},
+                                }
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    return [semgrep_sample, trivy_sample, zap_sample]
