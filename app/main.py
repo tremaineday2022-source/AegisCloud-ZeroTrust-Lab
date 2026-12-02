@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.engines import ENGINES, run_engine
+from app.enterprise_hub import IngestSarifRequest, ingest_sarif_documents
 from app.purple_lab import (
     BlindDrillStore,
     DrillGradeRequest,
@@ -141,13 +142,18 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app": "aegis-citadel",
-            "version": "1.2.0",
+            "version": "1.3.0",
             "port": _configured_port(),
             "app_env": os.environ.get("APP_ENV", "development"),
             "engines": sorted(ENGINES),
             "scenarios": len(SCENARIOS),
             "skills_covered": 19,
-            "purple_features": ["evasion_mutator", "blind_drill", "isolated_docker_range"],
+            "purple_features": [
+                "evasion_mutator",
+                "blind_drill",
+                "isolated_docker_range",
+                "enterprise_sarif_hub",
+            ],
             "ledger_valid": ledger.verify_chain(),
         }
 
@@ -160,6 +166,11 @@ def create_app() -> FastAPI:
             "engines": sorted(ENGINES),
             "exports": ["aegis.bundle.v1", "aegis-finding.v1", "sarif-2.1.0"],
             "purple_tools": ["/api/redteam/mutate", "/api/drill/start", "/api/drill/grade"],
+            "enterprise_tools": [
+                "/api/enterprise/ingest-sarif",
+                "python3 -m app.cli scan",
+                "python3 -m app.cli ingest-sarif",
+            ],
             "offline_only": True,
         }
 
@@ -282,6 +293,20 @@ def create_app() -> FastAPI:
             f"score={graded['score']} passed={graded['passed']}",
         )
         return graded
+
+    @app.post("/api/enterprise/ingest-sarif")
+    async def enterprise_ingest_sarif(body: IngestSarifRequest) -> dict[str, Any]:
+        """Ingest real SARIF 2.1.0 feeds from Semgrep, Trivy, Gitleaks, Checkov, or OWASP ZAP."""
+        extra = to_aegis_finding_v1(last_results) if body.include_local_results and last_results else None
+        try:
+            merged = ingest_sarif_documents(body.sarif_documents, extra_aegis_findings=extra)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        ledger.append(
+            "enterprise_sarif_ingest",
+            f"tools={','.join(merged['tools_ingested'])} findings={merged['findings_total']}",
+        )
+        return merged
 
     @app.get("/api/diff/{module}")
     async def get_diff(module: str) -> dict[str, Any]:

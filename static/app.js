@@ -293,6 +293,38 @@
     await loadAudit();
   }
 
+  async function ingestEnterpriseSarif() {
+    const raw = document.getElementById('sarifInput').value.trim();
+    if (!raw) {
+      document.getElementById('sarifSummary').textContent = 'Paste a SARIF 2.1.0 JSON document first.';
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      const docs = Array.isArray(parsed) ? parsed : [parsed];
+      const data = await api('/api/enterprise/ingest-sarif', {
+        method: 'POST',
+        body: JSON.stringify({ sarif_documents: docs, include_local_results: false }),
+      });
+      document.getElementById('sarifSummary').textContent = data.markdown_report;
+      const list = document.getElementById('sarifFindingsList');
+      list.replaceChildren();
+      for (const f of data.findings || []) {
+        const card = el('article', 'sc-card');
+        const top = el('div', 'sc-top');
+        top.appendChild(el('span', 'badge badge-live', f.vrt_category + ' · ' + f.cwe_id));
+        top.appendChild(el('span', f.severity === 'critical' || f.severity === 'high' ? 'badge badge-high' : 'badge badge-warn', f.severity.toUpperCase()));
+        card.appendChild(top);
+        card.appendChild(el('div', 'sc-title', f.title));
+        card.appendChild(el('p', 'sc-desc', f.location + ' — ' + f.remediation_summary));
+        list.appendChild(card);
+      }
+      await loadAudit();
+    } catch (err) {
+      document.getElementById('sarifSummary').textContent = 'Error: ' + err.message;
+    }
+  }
+
   const COMMANDS = [
     { label: 'Run All 38 Scenarios', action: () => runAll() },
     { label: 'Switch to Hardened Mode', action: () => { setMode('hardened'); runAll(); } },
@@ -301,6 +333,7 @@
     { label: 'Open Paste Your Own Config Auditor', action: () => switchView('custom') },
     { label: 'Open Red-Team Evasion Mutator & Bypass Lab', action: () => switchView('mutator') },
     { label: 'Start Blind Purple-Team Triage Drill', action: () => { switchView('drill'); startDrill(); } },
+    { label: 'Open Enterprise Multi-Tool SARIF Hub', action: () => switchView('enterprise') },
     { label: 'Open Vulnerable vs. Hardened Diffs', action: () => switchView('diffs') },
     { label: 'Open Ed25519 Audit Ledger', action: () => switchView('audit') },
   ];
@@ -346,6 +379,7 @@
     document.getElementById('runMutatorBtn').addEventListener('click', () => runMutator());
     document.getElementById('startDrillBtn').addEventListener('click', () => startDrill());
     document.getElementById('gradeDrillBtn').addEventListener('click', () => gradeDrill());
+    document.getElementById('ingestSarifBtn').addEventListener('click', () => ingestEnterpriseSarif());
     document.getElementById('exportBundleBtn').addEventListener('click', () => downloadExport('/api/export/aegis-bundle', 'aegis-cloud-bundle.v1.json'));
     document.getElementById('exportSarifBtn').addEventListener('click', () => downloadExport('/api/export/sarif', 'aegis-cloud.sarif.json'));
     document.getElementById('cmdPaletteBtn').addEventListener('click', openPalette);

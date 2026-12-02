@@ -177,6 +177,7 @@ curl -s http://127.0.0.1:8004/api/audit | jq '.signed_tree_head'
 - **Interactive SVG IAM Privilege-Escalation Graph** + **Raw HTTP/1.1 Smuggling Frame Inspector**
 - **Paste Your Own Config Auditor** (YAML, JSON, Raw HTTP/1.1) + **Vulnerable vs. Hardened Diffs**
 - **Production Safety Lock:** Setting `APP_ENV=production` locks all vulnerable & red-team execution routes to `404 Not Found`
+- **Enterprise Real-World CLI & Multi-Tool SARIF 2.1.0 Hub ([`app/cli.py`](app/cli.py), [`docs/ENTERPRISE_DEPLOYMENT_GUIDE.md`](docs/ENTERPRISE_DEPLOYMENT_GUIDE.md)):** Scan real company Kubernetes YAML, IAM JSON, and raw HTTP captures (`python3 -m app.cli scan <dir> --fail-on high`), ingest real SARIF 2.1.0 outputs from **Semgrep, Trivy, Gitleaks, Checkov, and OWASP ZAP** (`POST /api/enterprise/ingest-sarif` or `python3 -m app.cli ingest-sarif`), and plug [`.github/workflows/aegis-enterprise-gate.yml`](.github/workflows/aegis-enterprise-gate.yml) straight into GitHub Code Scanning
 - **Ed25519 Signed Tree Head Audit Ledger** + **`aegis.manifest.json`, `aegis-finding.v1`, `aegis.bundle.v1` & SARIF 2.1.0 Export** (plug-and-play with `AegisForge` `#85` & `AegisWatch` `#130`)
 
 ## Quick Start & Verification
@@ -184,9 +185,13 @@ curl -s http://127.0.0.1:8004/api/audit | jq '.signed_tree_head'
 ```bash
 pip install -r requirements.txt
 ruff format --check . && ruff check . && mypy app tests tools purple_range
-python3 -m pytest -v                 # 56 tests: 19/19 attacks, 19/19 benign (0.0% FPR), Mutator, Blind Drill & Purple Range
+python3 -m pytest -v                 # 61 tests: 19/19 attacks, 19/19 benign (0.0% FPR), Mutator, Drill, Purple Range & Enterprise SARIF CLI
 python3 tools/mutation_check.py      # 19/19 = 100.0% single-bug security mutation kill rate
 sh scripts/run_lab.sh                # opens Command Center at http://127.0.0.1:8004/
+
+# Real-world company CLI scan & multi-tool SARIF CI gate:
+python3 -m app.cli scan ./path/to/company-configs --format markdown --fail-on high
+python3 -m app.cli ingest-sarif semgrep.sarif trivy.sarif gitleaks.sarif --format sarif --out unified.sarif
 
 # Optional: launch the isolated 127.0.0.1-only Docker Purple-Team live-wire range (zero external egress)
 docker compose -f docker-compose.purple-lab.yml up --build -d
